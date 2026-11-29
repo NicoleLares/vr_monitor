@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>NEXUS VR | Monitor remoto</title>
+
+    <link rel="icon" type="image/svg+xml"
+          href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e2033'/%3E%3Cpath d='M10 33h12l7-17 9 32 7-15h9' stroke='%2353d8f5' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- ENCABEZADO -->
+
+    <header class="header">
+        <div class="header-content">
+
+            <div class="brand">
+                <div class="brand-icon">N</div>
+
+                <div>
+                    <h1>NEXUS VR</h1>
+                    <p>Centro de monitoreo remoto</p>
+                </div>
+            </div>
+
+            <div class="connection-group">
+                <span id="api-status" class="status">
+                    API: Pendiente
+                </span>
+
+                <span id="ws-status" class="status">
+                    WebSocket: Pendiente
+                </span>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+
+    <main class="dashboard">
+
+        <section class="welcome">
+            <div>
+                <span class="eyebrow">
+                    DESARROLLO DE SOLUCIONES EN AMBIENTES VIRTUALES
+                </span>
+
+                <h2>Monitor de actividad</h2>
+
+                <p>
+                    Seguimiento de resultados del aula virtual
+                    y clasificación de figuras geométricas.
+                </p>
+            </div>
+
+            <button id="refresh-btn" class="btn">
+                Actualizar datos
+            </button>
+        </section>
+
+        <!-- SELECTOR DE INTENTOS -->
+
+        <section class="panel toolbar">
+
+            <div class="field">
+                <label for="attempt-select">
+                    Seleccionar intento
+                </label>
+
+                <select id="attempt-select">
+                    <option value="">
+                        Sin datos disponibles
+                    </option>
+                </select>
+            </div>
+
+            <label class="follow-option">
+                <input type="checkbox"
+                       id="follow-latest"
+                       checked>
+                Seguir intento más reciente
+            </label>
+
+            <div class="attempt-information">
+                <span id="attempt-id">Intento #—</span>
+
+                <span id="attempt-status" class="status">
+                    Sin datos
+                </span>
+            </div>
+
+        </section>
+
+        <p id="notice" class="notice" role="status"
+           aria-live="polite">
+            Esperando conexión con el servidor.
+        </p>
+
+        <!-- INDICADORES PRINCIPALES -->
+
+        <section class="metrics">
+
+            <article class="metric green">
+                <span>Aciertos</span>
+                <strong id="hits">—</strong>
+                <small>Clasificaciones correctas</small>
+            </article>
+
+            <article class="metric red">
+                <span>Errores</span>
+                <strong id="errors">—</strong>
+                <small>Clasificaciones incorrectas</small>
+            </article>
+
+            <article class="metric cyan">
+                <span>Precisión</span>
+                <strong id="accuracy">—</strong>
+                <small>Porcentaje de aciertos</small>
+            </article>
+
+            <article class="metric purple">
+                <span>Avance</span>
+                <strong id="progress">—</strong>
+                <small>Objetivo de clasificación</small>
+            </article>
+
+            <article class="metric orange">
+                <span>Tiempo transcurrido</span>
+                <strong id="elapsed">—</strong>
+                <small>Duración del intento</small>
+            </article>
+
+        </section>
+
+        <!-- PROGRESO GENERAL -->
+
+        <section class="panel">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Progreso general</h3>
+                    <p>Figuras clasificadas correctamente</p>
+                </div>
+
+                <strong id="progress-label">— / 20</strong>
+            </div>
+
+            <progress id="global-progress"
+                      class="progress"
+                      value="0"
+                      max="20"
+                      aria-label="Progreso general">
+            </progress>
+
+        </section>
+
+        <!-- CONTENEDORES -->
+
+        <section class="panel">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Progreso por contenedor</h3>
+                    <p>Distribución de las veinte figuras</p>
+                </div>
+            </div>
+
+            <div class="containers" id="containers">
+
+                <article class="container-card cube">
+                    <div class="shape cube-shape"></div>
+                    <h4>Cubos</h4>
+                    <strong>— / 5</strong>
+                    <progress value="0" max="5"></progress>
+                    <small>Esperando resultados</small>
+                </article>
+
+                <article class="container-card sphere">
+                    <div class="shape sphere-shape"></div>
+                    <h4>Esferas</h4>
+                    <strong>— / 5</strong>
+                    <progress value="0" max="5"></progress>
+                    <small>Esperando resultados</small>
+                </article>
+
+                <article class="container-card pyramid">
+                    <div class="shape pyramid-shape"></div>
+                    <h4>Pirámides</h4>
+                    <strong>— / 5</strong>
+                    <progress value="0" max="5"></progress>
+                    <small>Esperando resultados</small>
+                </article>
+
+                <article class="container-card prism">
+                    <div class="shape prism-shape"></div>
+                    <h4>Prismas hexagonales</h4>
+                    <strong>— / 5</strong>
+                    <progress value="0" max="5"></progress>
+                    <small>Esperando resultados</small>
+                </article>
+
+            </div>
+
+        </section>
+
+        <!-- HISTORIAL DE EVENTOS -->
+
+        <section class="panel">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Historial de clasificaciones</h3>
+                    <p>Eventos registrados en AWS RDS</p>
+                </div>
+
+                <span id="event-count" class="counter">
+                    — eventos
+                </span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Evento</th>
+                            <th>Figura</th>
+                            <th>Contenedor</th>
+                            <th>Resultado</th>
+                            <th>Fecha y hora</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="events-body">
+                        <tr>
+                            <td colspan="5" class="empty">
+                                Esperando información del servidor
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- HISTORIAL DE INTENTOS -->
+
+        <section class="panel">
+
+            <div class="section-heading">
+                <div>
+                    <h3>Historial de intentos</h3>
+                    <p>Registro de sesiones del aula virtual</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Intento</th>
+                            <th>Estado</th>
+                            <th>Aciertos</th>
+                            <th>Errores</th>
+                            <th>Precisión</th>
+                            <th>Avance</th>
+                            <th>Duración</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="attempts-body">
+                        <tr>
+                            <td colspan="7" class="empty">
+                                Esperando información del servidor
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <div class="update-info">
+            Última actualización:
+            <span id="last-update">Sin conexión</span>
+        </div>
+
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+
+    <footer class="footer">
+        <p>NEXUS VR · Práctica 3.3</p>
+        <p>
+            Monitoreo remoto de entornos virtuales
+            · Tecnológico Nacional de México
+        </p>
+    </footer>
+
+    <script type="module" src="js/monitor.js"></script>
+
+</body>
+</html>
