@@ -1,57 +1,93 @@
+
 // =====================================================
-// NEXUS VR - MONITOR REMOTO
+// NEXUS VR - PRACTICA 3.3
+// API DEL MONITOR REMOTO
+// Vercel + FastAPI + WebSocket seguro
 // Archivo: js/api.js
 // =====================================================
 
-export const API_URL = 'http://127.0.0.1:18000';
-export const WS_URL = 'ws://127.0.0.1:18000/ws';
+// =====================================================
+// DIRECCIONES PUBLICAS
+// =====================================================
+
+export const API_URL =
+    'https://vrproxy-two.vercel.app/api/proxy';
+
+export const WS_URL =
+    'wss://nexus-vr-nicole.duckdns.org/ws';
 
 // =====================================================
-// PETICIONES HTTP
+// CONSULTAS HTTPS
 // =====================================================
 
 async function request(ruta) {
+
+    const url = new URL(API_URL);
+
+    url.searchParams.set('path', ruta);
+
     const controller = new AbortController();
 
     const timeout = setTimeout(
         () => controller.abort(),
-        15000
+        20000
     );
 
     try {
-        const response = await fetch(
-            `${API_URL}${ruta}`,
+
+        const respuesta = await fetch(
+            url,
             {
                 method: 'GET',
+
                 cache: 'no-store',
-                signal: controller.signal
+
+                signal: controller.signal,
+
+                headers: {
+                    'Accept': 'application/json'
+                }
             }
         );
 
-        if (!response.ok) {
-            throw new Error(`Error HTTP ${response.status}`);
-        }
+        const resultado = await respuesta.json();
 
-        const data = await response.json();
+        if (
+            !respuesta.ok ||
+            resultado.success === false
+        ) {
 
-        if (data.success === false) {
             throw new Error(
-                data.detail || 'Error en la API'
+                typeof resultado.detail === 'string'
+                    ? resultado.detail
+                    : `Error HTTP ${respuesta.status}`
             );
         }
 
-        return data;
+        return resultado;
+
+    } catch (error) {
+
+        console.error(
+            '[NEXUS MONITOR API]',
+            ruta,
+            error.message
+        );
+
+        throw error;
 
     } finally {
+
         clearTimeout(timeout);
     }
 }
 
 // =====================================================
-// ESTADO DEL SERVIDOR
+// VERIFICAR ESTADO DEL SERVIDOR
 // =====================================================
 
-export function verificarConexion() {
+export async function verificarConexion() {
+
     return request('/health');
 }
 
@@ -59,7 +95,8 @@ export function verificarConexion() {
 // CONSULTAR INTENTOS
 // =====================================================
 
-export function obtenerIntentos() {
+export async function obtenerIntentos() {
+
     return request('/api/intentos');
 }
 
@@ -67,17 +104,19 @@ export function obtenerIntentos() {
 // CONSULTAR DASHBOARD
 // =====================================================
 
-export function obtenerDashboard(idIntento) {
+export async function obtenerDashboard(idIntento) {
+
     return request(
         `/api/intentos/${idIntento}/dashboard`
     );
 }
 
 // =====================================================
-// CONSULTAR EVENTOS
+// CONSULTAR HISTORIAL DE EVENTOS
 // =====================================================
 
-export function obtenerEventos(idIntento) {
+export async function obtenerEventos(idIntento) {
+
     return request(
         `/api/intentos/${idIntento}/eventos`
     );
