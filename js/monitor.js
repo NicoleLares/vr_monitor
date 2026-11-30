@@ -536,9 +536,15 @@ function limpiarDashboard() {
 // CONSULTAR AWS Y ACTUALIZAR DASHBOARD
 // =====================================================
 
-async function consultarDatos() {
+let snapshotPendiente = null;
+let revisionSnapshot = 0;
+
+async function consultarDatos(snapshot = null) {
 
     const version = versionSeleccion;
+    const revision = revisionSnapshot;
+
+    if (!snapshot) {
 
     const health = await verificarConexion();
 
@@ -558,7 +564,11 @@ async function consultarDatos() {
         'API: Conectada'
     );
 
-    const respuesta = await obtenerIntentos();
+    }
+
+    const respuesta = snapshot
+        ? { intentos: snapshot.ultimos_intentos }
+        : await obtenerIntentos();
 
     if (!Array.isArray(respuesta.intentos)) {
         throw new Error('Lista de intentos invalida');
@@ -567,9 +577,12 @@ async function consultarDatos() {
     const intentos = [...respuesta.intentos].sort(
         (a, b) =>
             numero(b.id_intento) - numero(a.id_intento)
-    );
+    ).slice(0, 10);
 
-    if (version !== versionSeleccion) {
+    if (
+        version !== versionSeleccion ||
+        revision !== revisionSnapshot
+    ) {
         actualizacionPendiente = true;
         return;
     }
@@ -593,9 +606,20 @@ async function consultarDatos() {
 
     const idConsultado = intentoSeleccionado;
 
+    const resumenSnapshot = Array.isArray(snapshot?.resumen)
+        ? snapshot.resumen[0]
+        : snapshot?.resumen;
+
+    const usarSnapshot =
+        resumenSnapshot &&
+        Number(resumenSnapshot.id_intento) ===
+        Number(idConsultado);
+
     const [dashboard, historial] = await Promise.all([
 
-        obtenerDashboard(idConsultado),
+        usarSnapshot
+            ? Promise.resolve(snapshot)
+            : obtenerDashboard(idConsultado),
 
         obtenerEventos(idConsultado)
     ]);
@@ -604,6 +628,7 @@ async function consultarDatos() {
     // si el usuario cambia la seleccion.
     if (
         version !== versionSeleccion ||
+        revision !== revisionSnapshot ||
         idConsultado !== intentoSeleccionado
     ) {
         actualizacionPendiente = true;
@@ -646,7 +671,9 @@ async function consultarDatos() {
     );
 
     console.log(
-        '[MONITOR] Datos actualizados:',
+        usarSnapshot
+            ? '[MONITOR] Snapshot aplicado:'
+            : '[MONITOR] Datos REST actualizados:',
         idConsultado
     );
 }
@@ -673,7 +700,11 @@ async function actualizar() {
 
             try {
 
-                await consultarDatos();
+                const snapshot = snapshotPendiente;
+
+                snapshotPendiente = null;
+
+                await consultarDatos(snapshot);
 
             } catch (error) {
 
@@ -750,7 +781,11 @@ const conexionWS = conectarWebSocket({
         );
     },
 
-    onRefresh() {
+    onSnapshot(snapshot) {
+
+        revisionSnapshot++;
+
+        snapshotPendiente = snapshot;
 
         actualizar();
     }

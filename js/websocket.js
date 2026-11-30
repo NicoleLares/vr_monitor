@@ -1,65 +1,145 @@
-
 // =====================================================
-// NEXUS VR - MONITOR REMOTO
-// Archivo: js/websocket.js
+// NEXUS VR - PRACTICA 3.3
+// WEBSOCKET SEGURO CON SNAPSHOTS
 // =====================================================
 
 import { WS_URL } from './api.js';
 
 export function conectarWebSocket({
     onStatus = () => {},
-    onRefresh = () => {}
+    onRefresh = () => {},
+    onSnapshot = null
 } = {}) {
 
     let socket = null;
     let temporizador = null;
+    let vigilancia = null;
     let reintentos = 0;
     let detenido = false;
+    let ultimaSecuencia = 0;
+    let ultimoMensaje = 0;
+
+    const eventosPermitidos = new Set([
+        'snapshot',
+        'intento_iniciado',
+        'clasificacion_registrada',
+        'intento_finalizado',
+        'intento_cancelado'
+    ]);
+
+    function detenerVigilancia() {
+        clearInterval(vigilancia);
+        vigilancia = null;
+    }
+
+    function ejecutar(callback, datos) {
+        Promise.resolve()
+            .then(() => callback(datos))
+            .catch(error => {
+                console.error('[WS] Actualizacion:', error);
+            });
+    }
 
     function conectar() {
 
-        if (detenido) return;
+        if (detenido || socket) return;
 
-        onStatus('connecting', 'WebSocket: Conectando');
+        ultimaSecuencia = 0;
+
+        onStatus(
+            'connecting',
+            'WebSocket: Conectando'
+        );
+
+        let conexion;
 
         try {
-            socket = new WebSocket(WS_URL);
+            conexion = new WebSocket(WS_URL);
+            socket = conexion;
 
         } catch (error) {
             console.error('[WS]', error);
-
             programarReconexion();
             return;
         }
 
-        socket.onopen = () => {
+        conexion.onopen = () => {
 
-            reintentos = 0;
+            if (socket !== conexion || detenido) return;
 
-            console.log('[WS] Conexion establecida');
+            ultimoMensaje = Date.now();
 
-            onStatus('online', 'WebSocket: Conectado');
+            detenerVigilancia();
 
-            // Recuperar resultados al conectar.
-            onRefresh();
+            vigilancia = setInterval(() => {
+
+                if (Date.now() - ultimoMensaje > 45000) {
+
+                    console.warn('[WS] Heartbeat agotado');
+
+                    conexion.close();
+                }
+
+            }, 5000);
         };
 
-        socket.onmessage = event => {
+        conexion.onmessage = event => {
+
+            if (socket !== conexion || detenido) return;
 
             try {
 
                 const mensaje = JSON.parse(event.data);
 
-                console.log('[WS] Mensaje:', mensaje);
+                const secuencia = Number(mensaje.secuencia);
 
-                if (mensaje.tipo === 'vr.refresh') {
+                if (
+                    !Number.isSafeInteger(secuencia) ||
+                    secuencia <= ultimaSecuencia
+                ) {
+                    return;
+                }
 
-                    console.log(
-                        '[WS] Actualizacion:',
-                        mensaje.motivo
-                    );
+                ultimaSecuencia = secuencia;
+                ultimoMensaje = Date.now();
 
-                    onRefresh();
+                if (mensaje.evento === 'heartbeat') {
+                    return;
+                }
+
+                if (!eventosPermitidos.has(mensaje.evento)) {
+                    return;
+                }
+
+                if (
+                    !Array.isArray(mensaje.contenedores) ||
+                    !Array.isArray(mensaje.ultimos_intentos)
+                ) {
+                    console.warn('[WS] Snapshot incompleto');
+                    return;
+                }
+
+                reintentos = 0;
+
+                onStatus(
+                    'online',
+                    'WebSocket: Conectado'
+                );
+
+                console.log(
+                    '[WS]',
+                    mensaje.evento,
+                    'Secuencia:',
+                    secuencia
+                );
+
+                if (typeof onSnapshot === 'function') {
+
+                    ejecutar(onSnapshot, mensaje);
+
+                } else {
+
+                    ejecutar(onRefresh, mensaje);
                 }
 
             } catch (error) {
@@ -71,18 +151,25 @@ export function conectarWebSocket({
             }
         };
 
-        socket.onerror = () => {
+        conexion.onerror = () => {
 
-            onStatus('offline', 'WebSocket: Error');
+            if (socket !== conexion || detenido) return;
 
-            console.warn('[WS] Error de conexion');
+            onStatus(
+                'offline',
+                'WebSocket: Error'
+            );
 
-            socket?.close();
+            conexion.close();
         };
 
-        socket.onclose = () => {
+        conexion.onclose = () => {
+
+            if (socket !== conexion) return;
 
             socket = null;
+
+            detenerVigilancia();
 
             if (!detenido) {
 
@@ -96,9 +183,9 @@ export function conectarWebSocket({
         };
     }
 
-    // ==========================================
-    // RECONEXION AUTOMATICA
-    // ==========================================
+    // =================================================
+    // RECONEXION EXPONENCIAL CON JITTER
+    // =================================================
 
     function programarReconexion() {
 
@@ -106,9 +193,14 @@ export function conectarWebSocket({
 
         reintentos++;
 
-        const espera = Math.min(
+        const base = Math.min(
             30000,
             2000 * Math.pow(2, reintentos - 1)
+        );
+
+        const espera = Math.min(
+            30000,
+            base + Math.random() * 1000
         );
 
         onStatus(
@@ -124,25 +216,29 @@ export function conectarWebSocket({
         }, espera);
     }
 
-    // ==========================================
+    // =================================================
     // CERRAR CONEXION
-    // ==========================================
+    // =================================================
 
     function desconectar() {
 
         detenido = true;
 
         clearTimeout(temporizador);
+        temporizador = null;
 
-        if (socket) {
-            socket.close();
-            socket = null;
-        }
+        detenerVigilancia();
+
+        const anterior = socket;
+        socket = null;
+
+        anterior?.close();
     }
 
     conectar();
 
     return {
+
         desconectar,
 
         conectado() {
