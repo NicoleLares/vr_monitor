@@ -76,7 +76,19 @@ export async function obtenerDashboard(idIntento) {
 }
 
 export async function obtenerEventos(idIntento) {
-    return request(
+
+    const respuesta = await request(
         `/api/intentos/${idIntento}/eventos`
     );
+
+    if (Array.isArray(respuesta)) {
+        return {
+            success: true,
+            id_intento: idIntento,
+            total: respuesta.length,
+            eventos: respuesta
+        };
+    }
+
+    return respuesta;
 }
